@@ -232,3 +232,7 @@ __marimo__/
 teste_conn.py
 
 
+
+# Database backups (contain real data)
+*.sql
+*.dump
