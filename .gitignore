@@ -152,6 +152,7 @@ activemq-data/
 # Environments
 .env              
 .env.*            
+!.env.example
 !.env.*.example   
 
 .envrc
@@ -236,3 +237,17 @@ teste_conn.py
 # Database backups (contain real data)
 *.sql
 *.dump
+*.sql.gz
+*.bak
+
+# Session study reports & personal notes
+relatorio_sessao_*.md
+resumo_sessao_*.md
+guia_*.md
+
+# Security & secrets (certificates, keys, local logs)
+*.pem
+*.key
+*.crt
+*.log
+
