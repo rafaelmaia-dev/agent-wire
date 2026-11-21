@@ -4,12 +4,19 @@ import feedparser
 
 import httpx
 
+from worker.exceptions import FetchError
+
+
 async def fetch_feed(url: str) -> list[dict]:
-    async with httpx.AsyncClient() as client:
-        response = await client.get(url)
+    try:
+        async with httpx.AsyncClient() as client:
+            response = await client.get(url, timeout=httpx.Timeout(10.0, connect=5.0))
+            response.raise_for_status()
+        feed = feedparser.parse(response.text)                 
+    except httpx.HTTPError as err:
+        raise FetchError(f"HTTP Exception for {url} - {err}") from err
 
-    feed = feedparser.parse(response.text)
-
+  
     return[
         {
             "title": entry.title,
