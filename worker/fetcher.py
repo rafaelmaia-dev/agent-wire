@@ -7,16 +7,20 @@ import httpx
 from worker.exceptions import FetchError
 
 
-async def fetch_feed(url: str) -> list[dict]:
+async def fetch_feed(url: str, client: httpx.AsyncClient | None = None) -> list[dict]:
+    owns_client = client is None
+    if owns_client:
+        client = httpx.AsyncClient()
     try:
-        async with httpx.AsyncClient() as client:
-            response = await client.get(url, timeout=httpx.Timeout(10.0, connect=5.0))
-            response.raise_for_status()
+        response = await client.get(url, timeout=httpx.Timeout(10.0, connect=5.0))
+        response.raise_for_status()
         feed = feedparser.parse(response.text)                 
     except httpx.HTTPError as err:
         raise FetchError(f"HTTP Exception for {url} - {err}") from err
+    finally:
+        if owns_client:
+            await client.aclose()        
 
-  
     return[
         {
             "title": entry.title,
