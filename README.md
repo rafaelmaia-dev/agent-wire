@@ -123,8 +123,11 @@ cp .env.example .env
 Edit `.env` with your credentials:
 
 ```dotenv
-# Database
-DATABASE_URL=postgresql+asyncpg://user:password@localhost:5432/agentwire
+# Environment ("dev", "test", "qa", or "prod")
+APP_ENV=dev
+
+# Database (must end with /agentwire_<APP_ENV>, or /agentwire in prod)
+DATABASE_URL=postgresql+asyncpg://user:password@localhost:5432/agentwire_dev
 
 # Telegram — get your token from @BotFather
 TELEGRAM_BOT_TOKEN=your-telegram-bot-token
@@ -209,18 +212,19 @@ Anything not covered by the test suite or the CI is not considered guaranteed.
 
 ### Phase 0 — Scaffolding (done)
 - [x] Project structure, `.venv`, `requirements.txt`, Alembic, `.gitignore`, MIT License
-- [x] `src/config.py` — settings management via Pydantic Settings
+- [x] `src/config.py` — settings management via Pydantic Settings (`APP_ENV` validation against database name + unit tests in `tests/test_config.py`)
 - [x] `src/database.py` — async SQLAlchemy engine + session factory
 
 ### Phase 1 — Core Pipeline (in progress)
-- [ ] SQLAlchemy models: `Feed`, `Article`, `Delivery`
-- [ ] Alembic migrations
-- [ ] RSS fetcher + parser (`worker/fetcher.py`, `worker/parser.py`)
+- [x] SQLAlchemy models: `Feed`, `Article`, `Delivery` (`src/models/`) with unique constraints and 1:N / 1:1 relationships
+- [x] Alembic async migrations (`alembic/`) applied to isolated `agentwire_dev` database
+- [x] Article repository (`src/repositories/article_repository.py`) — URL deduplication check (`article_exists`) and persistence (`save_article`)
+- [x] RSS fetcher (`worker/fetcher.py`, `worker/exceptions.py`) — async HTTPX client with granular connect/read timeouts, `FetchError` exception chaining, and dependency injection (`client`)
+- [ ] Content parser (`worker/parser.py`)
 - [ ] Groq summarizer (`worker/summarizer.py`)
 - [ ] Telegram dispatcher (`worker/dispatcher.py`)
 - [ ] APScheduler job orchestration (`worker/scheduler.py`)
-- [ ] End-to-end deduplication (by URL hash)
-- [ ] Tests for every module, written alongside it
+- [ ] Tests for every module, written alongside it (`tests/test_config.py` done; `tests/test_fetcher.py` in progress)
 
 ### Phase 2 — REST API
 - [ ] Pydantic v2 schemas (request/response models)
