@@ -26,7 +26,7 @@ async def fetch_feed(url: str, client: httpx.AsyncClient | None = None) -> list[
             "title": entry.title,
             "url": entry.link,
             "content_full": entry.summary,
-            "published_at": datetime(*entry.published_parsed[:6]) if entry.published_parsed else None
+            "published_at": datetime(*entry.published_parsed[:6]) if entry.get("published_parsed") else None
 
         }
         for entry in feed.entries
