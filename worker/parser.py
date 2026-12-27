@@ -20,8 +20,8 @@ def clean_html(raw_html: str) -> str:
 
 
 def parse_article(raw_article: dict) -> dict:
-    url = validate_article_url(raw_article.get("url") or "" [:500])
-    title = raw_article.get("title") or ""
+    url = validate_article_url(raw_article.get("url") or "")
+    title = clean_html(raw_article.get("title") or "")[:500]
     if not title:
         raise ValueError("Article title cannot be empty!")
 
@@ -31,5 +31,5 @@ def parse_article(raw_article: dict) -> dict:
         "url": url,
         "title": title,
         "content_full": content,
-        "published": raw_article.get("published") or ""
+        "published_at": raw_article.get("published_at")
     }

@@ -2,7 +2,7 @@
 
 # 📰 AgentWire
 
-**A self-hosted news pipeline that tracks what's new in AI agents — Anthropic, OpenAI and beyond — summarizes it with an LLM, and delivers it straight to your Telegram.**
+**A self-hosted coding-agent news platform (Telegram Bot + Web Portal) that tracks releases, breaking changes, and security updates across coding agents — Claude Code, OpenAI Codex, Antigravity, Cursor, Windsurf, Cline, MCPs and beyond — turning raw feeds into actionable technical briefs.**
 
 [What it covers](#what-it-covers) · [Architecture](#architecture) · [Sources](#sources) · [Tech Stack](#tech-stack) · [Quick Start](#quick-start) · [Roadmap](#roadmap)
 
@@ -16,26 +16,29 @@
 
 ## What is this?
 
-**AgentWire** is an open-source backend project that keeps developers and vibe coders up to date on AI agents, without having to chase release notes, blogs and social media.
+**AgentWire** is an open-source, self-hosted platform designed with **Secure by Design** and **DevSecOps** principles to keep developers, Information Systems students, and vibe coders ahead of the fast-moving **coding agents** ecosystem — without chasing scattered changelogs, GitHub releases, and social feeds.
 
-It collects news from the web and delivers it to Telegram, with a summary and a link to the original source. The main focus is new features and changes in agents from Anthropic and OpenAI, with room for other agents and models, open ones included.
+It combines automated collection and Telegram delivery with a **Web Portal** for browsing, comparing agent changelogs, and manually publishing breaking updates (*Human-in-the-Loop*).
 
-It runs two independent processes:
+It runs independent, containerized processes over a shared PostgreSQL database:
 
-- **Worker** — a scheduler that fetches sources, deduplicates articles, calls the [Groq API](https://groq.com) for LLM summarization, and dispatches formatted summaries to a Telegram chat.
-- **API** — a FastAPI REST service that exposes the persisted data for querying, filtering, and feed management (JWT-protected).
+- **Worker** — an async pipeline that fetches sources, sanitizes untrusted HTML/URLs against XSS, deduplicates articles, calls the [Groq API](https://groq.com) for structured LLM briefs, and dispatches updates to Telegram.
+- **API & Web Portal** — a FastAPI REST service (JWT-protected for admin publishing) powering a clean Web Portal for querying news by coding agent, manual submission with instant Telegram dispatch, and a public `/status` DevSecOps transparency dashboard.
 
-> AgentWire is **not** an AI agent. It is a deterministic, auditable pipeline *about* agents: every step has a well-defined input and output, and the LLM is used only to summarize.
+> AgentWire is **not** an autonomous AI agent. It is a deterministic, auditable data pipeline *about* coding agents: every step has a well-defined contract, and the LLM is used only for structured summarization.
 
-Built as a portfolio project to demonstrate clean async backend architecture, containerization, automated testing, and CI/CD pipelines.
+Built as a portfolio project to demonstrate clean async backend architecture, defensive coding (CIA Triad, OWASP Top 10, Privacy by Design / LGPD), containerization, automated testing, and DevSecOps CI/CD pipelines.
 
 ---
 
-## What it covers
+## What it covers & Key Differentiators
 
-- **New features and changes in AI agents** — coding agents in particular, with a focus on Anthropic and OpenAI
-- **AI news in general**
-- **Financial and social angles** — pricing, market and investments, impact on the job market and public debate
+100% focused on **Coding Agents** (Claude Code, OpenAI Codex, Antigravity/Gemini, Cursor, Windsurf, Cline, Aider, GitHub Copilot, MCPs, and code-focused models):
+
+- **Actionable Technical Briefs (*Structured LLM Outputs*)** — instead of vague summaries, extracts *Agent/Tool*, *New Features*, *Breaking Changes & Workflow/Pricing Impact*, *Security/Permission Alerts*, and a *Quick-Try Snippet*.
+- **Automation + Human-in-the-Loop** — automated Worker collection combined with authenticated manual publishing via the Web Portal (with optional instant Telegram broadcast).
+- **Event Deduplication** — prevents spam by grouping multiple sources reporting the same coding-agent release.
+- **DevSecOps & Privacy by Design (`/status`)** — transparent system health, automated security posture (SonarQube/SonarCloud, Bandit, pip-audit, Gitleaks, Trivy), and minimal data collection (LGPD).
 
 ---
 
@@ -45,22 +48,22 @@ Built as a portfolio project to demonstrate clean async backend architecture, co
 +----------------------------------------------------------+
 |                     Worker Process                       |
 |                                                          |
-|  APScheduler --> Source connectors --> Parser            |
+|  APScheduler --> Fetcher (HTTPX) --> Parser (nh3 / XSS)  |
 |                                          |               |
 |                                   Deduplication          |
 |                                          |               |
 |                                     PostgreSQL           |
 |                                          |               |
-|                               Summarizer (Groq API)      |
+|                         Summarizer (Groq Structured)     |
 |                                          |               |
 |                          Dispatcher (Telegram Bot API)   |
 +----------------------------------------------------------+
 
 +----------------------------------------------------------+
-|                      API Process                         |
+|                 API Process & Web Portal                 |
 |                                                          |
-|   FastAPI --> Routers --> SQLAlchemy --> PostgreSQL       |
-|               (JWT auth for admin endpoints)             |
+|   Web Portal --> FastAPI --> Routers --> PostgreSQL      |
+|                   (JWT auth for admin publishing)        |
 +----------------------------------------------------------+
 ```
 
@@ -92,8 +95,8 @@ Each source is a **connector** with the same interface, so a new one can be adde
 | LLM          | Groq API                                      |
 | Delivery     | Telegram Bot API                              |
 | Testing      | pytest + pytest-asyncio + pytest-cov          |
-| Code Quality | SonarCloud + Ruff                             |
-| Security     | gitleaks, bandit, pip-audit, Trivy            |
+| Code Quality | SonarQube (local Docker) / SonarCloud + Ruff  |
+| Security     | nh3 (Rust HTML5 XSS sanitizer), gitleaks, bandit, pip-audit, Trivy |
 | Container    | Docker + Docker Compose                       |
 | CI/CD        | GitHub Actions                                |
 
@@ -219,18 +222,18 @@ Anything not covered by the test suite or the CI is not considered guaranteed.
 - [x] SQLAlchemy models: `Feed`, `Article`, `Delivery` (`src/models/`) with unique constraints and 1:N / 1:1 relationships
 - [x] Alembic async migrations (`alembic/`) applied to isolated `agentwire_dev` database
 - [x] Article repository (`src/repositories/article_repository.py`) — URL deduplication check (`article_exists`) and persistence (`save_article`)
-- [x] RSS fetcher (`worker/fetcher.py`, `worker/exceptions.py`) — async HTTPX client with granular connect/read timeouts, `FetchError` exception chaining, and dependency injection (`client`)
-- [ ] Content parser (`worker/parser.py`)
-- [ ] Groq summarizer (`worker/summarizer.py`)
+- [x] RSS fetcher (`worker/fetcher.py`, `worker/exceptions.py`) — async HTTPX client with granular connect/read timeouts, `FetchError` exception chaining, dependency injection (`client`), and `MockTransport` unit tests (`tests/test_fetcher.py`)
+- [x] Content parser & XSS sanitizer (`worker/parser.py`) — strict `http`/`https` URL allowlisting, Rust-backed HTML5 sanitization (`nh3` + `html.unescape`), and 500-char title truncation
+- [ ] Groq summarizer (`worker/summarizer.py`) — structured technical briefs for coding agents
 - [ ] Telegram dispatcher (`worker/dispatcher.py`)
 - [ ] APScheduler job orchestration (`worker/scheduler.py`)
-- [ ] Tests for every module, written alongside it (`tests/test_config.py` done; `tests/test_fetcher.py` in progress)
+- [ ] Tests for every module, written alongside it (`tests/test_config.py` & `tests/test_fetcher.py` done; `tests/test_parser.py` in progress)
 
 ### Phase 2 — REST API
-- [ ] Pydantic v2 schemas (request/response models)
-- [ ] Feed CRUD endpoints (JWT-protected)
-- [ ] Article query endpoints (public, with pagination and filters)
-- [ ] Integration tests with an isolated test database
+- [ ] Pydantic v2 schemas (structured coding-agent briefs, request/response models)
+- [ ] Feed CRUD & manual article publishing endpoints (JWT-protected, Argon2/bcrypt)
+- [ ] Article query endpoints (public, with pagination and agent/tool filters)
+- [ ] Integration tests with an isolated test database (`agentwire_test`)
 - [ ] OpenAPI documentation with examples
 
 ### Phase 3 — Containerization
@@ -239,18 +242,18 @@ Anything not covered by the test suite or the CI is not considered guaranteed.
 - [ ] `docker-compose.yml` orchestrating API + Worker + PostgreSQL, with `dev`, `qa`, `prod` and `test` profiles
 - [ ] `.env.<environment>.example` files with all required variables documented
 
-### Phase 4 — CI/CD Pipeline
-- [ ] GitHub Actions: lint (Ruff) → tests (pytest, ephemeral PostgreSQL) → coverage gate → SonarCloud scan
-- [ ] Security checks: gitleaks, bandit, pip-audit
+### Phase 4 — DevSecOps CI/CD Pipeline
+- [ ] Local SonarQube (Docker) + GitHub Actions: lint (Ruff) → tests (pytest + coverage gate) → SonarCloud SAST scan
+- [ ] Security checks: gitleaks (Secrets), bandit (SAST), pip-audit (SCA)
 - [ ] Docker image build step
-- [ ] Trivy vulnerability scan on built images
+- [ ] Trivy container vulnerability scan on built images
 - [ ] Push to GitHub Container Registry
 - [ ] Automated deploy on merge to `main`
 
-### Phase 5 — Observability *(stretch goal)*
-- [ ] `/health` and `/ready` endpoints
-- [ ] Structured JSON logging
-- [ ] Prometheus metrics (delivery count, fetch errors)
+### Phase 5 — Web Portal & Observability
+- [ ] Web Portal frontend consuming the secured FastAPI (feed by coding agent, comparison matrix, authenticated manual publishing)
+- [ ] `/status`, `/health`, and `/ready` transparency & observability endpoints
+- [ ] Structured JSON logging & Prometheus metrics (delivery count, fetch errors)
 
 ### Source expansion *(after the core pipeline)*
 - [ ] Common connector interface for all sources
