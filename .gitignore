@@ -251,3 +251,5 @@ guia_*.md
 *.crt
 *.log
 
+coverage.xml
+.coverage
