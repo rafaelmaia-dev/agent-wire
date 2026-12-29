@@ -251,5 +251,7 @@ guia_*.md
 *.crt
 *.log
 
+# Test coverage & SonarQube local scanner cache
 coverage.xml
 .coverage
+.scannerwork/
